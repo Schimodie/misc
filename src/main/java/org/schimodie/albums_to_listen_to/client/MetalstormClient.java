@@ -67,6 +67,7 @@ public class MetalstormClient implements AutoCloseable {
                 new BrowserType.LaunchPersistentContextOptions()
                         .setExecutablePath(CHROMIUM_PATH)
                         .setHeadless(false)
+                        .setViewportSize(null)
                         .setIgnoreDefaultArgs(List.of(ENABLE_AUTOMATION_ARG))
                         .setArgs(List.of(DISABLE_AUTOMATION_CONTROLLED_ARG)));
         this.page = context.pages().isEmpty() ? context.newPage() : context.pages().getFirst();
