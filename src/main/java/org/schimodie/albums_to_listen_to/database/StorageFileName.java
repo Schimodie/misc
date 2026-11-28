@@ -16,14 +16,24 @@ public class StorageFileName {
             .withZone(ZoneOffset.UTC);
 
     private static final String FILE_PART_SEPARATOR = "-";
+    private static final String JSON_EXTENSION = ".json";
+    private static final String HTML_EXTENSION = ".html";
 
     private StorageFileName() {
     }
 
     public static String createFileName(Object... fileParts) {
+        return join(JSON_EXTENSION, fileParts);
+    }
+
+    public static String createHtmlFileName(Object... fileParts) {
+        return join(HTML_EXTENSION, fileParts);
+    }
+
+    private static String join(String extension, Object... fileParts) {
         return Arrays.stream(fileParts)
                 .map(StorageFileName::cast)
-                .collect(Collectors.joining(FILE_PART_SEPARATOR, "", ".json"));
+                .collect(Collectors.joining(FILE_PART_SEPARATOR, "", extension));
     }
 
     private static String cast(Object object) {

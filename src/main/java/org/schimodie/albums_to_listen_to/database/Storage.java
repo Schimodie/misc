@@ -11,18 +11,18 @@ import java.util.List;
 import java.util.stream.Stream;
 
 public class Storage {
-    private static final Path ALBUMS_SERDE_DIR =
+    private static final Path ROOT_DIR =
             Path.of("/home/schimodie/Code/Java/misc/db/metalstorm-lastfm-spotify-playlist");
 
     private Storage() {
     }
 
-    public static boolean containsFile(String fileName) {
-        return Files.exists(resolve(fileName));
+    public static boolean containsFile(StorageFolder folder, String fileName) {
+        return Files.exists(resolve(folder, fileName));
     }
 
-    public static List<Album> readAlbums(String fileName) {
-        Path albumsFile = resolve(fileName);
+    public static List<Album> readAlbums(StorageFolder folder, String fileName) {
+        Path albumsFile = resolve(folder, fileName);
         if (!Files.exists(albumsFile)) {
             throw new RuntimeException("File '%s' does not exist".formatted(albumsFile.toAbsolutePath()));
         }
@@ -34,18 +34,26 @@ public class Storage {
         }
     }
 
-    public static void writeAlbums(List<Album> albums, String fileName) {
-        Path albumsFile = resolve(fileName);
+    public static void writeAlbums(List<Album> albums, StorageFolder folder, String fileName) {
+        write(resolve(folder, fileName), albums.stream().map(Album::toString).toList());
+    }
 
+    public static Path writeText(String text, StorageFolder folder, String fileName) {
+        Path file = resolve(folder, fileName);
+        write(file, List.of(text));
+        return file;
+    }
+
+    private static void write(Path file, List<String> lines) {
         try {
-            Files.createDirectories(albumsFile.getParent());
-            Files.write(albumsFile, albums.stream().map(Album::toString).toList(), StandardCharsets.UTF_8);
+            Files.createDirectories(file.getParent());
+            Files.write(file, lines, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not write file '%s'".formatted(albumsFile.toAbsolutePath()), e);
+            throw new UncheckedIOException("Could not write file '%s'".formatted(file.toAbsolutePath()), e);
         }
     }
 
-    private static Path resolve(String fileName) {
-        return ALBUMS_SERDE_DIR.resolve(fileName);
+    private static Path resolve(StorageFolder folder, String fileName) {
+        return ROOT_DIR.resolve(folder.directoryName()).resolve(fileName);
     }
 }

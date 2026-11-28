@@ -4,6 +4,7 @@ import org.schimodie.albums_to_listen_to.bean.Album;
 import org.schimodie.albums_to_listen_to.client.MetalstormClient;
 import org.schimodie.albums_to_listen_to.database.Storage;
 import org.schimodie.albums_to_listen_to.database.StorageFileName;
+import org.schimodie.albums_to_listen_to.database.StorageFolder;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -32,7 +33,7 @@ public class AlbumsDownloader {
                 albums.addAll(msClient.getAlbums(page++));
             } while (!albums.getLast().date().isBefore(afterDate));
 
-            Storage.writeAlbums(albums, fileName);
+            Storage.writeAlbums(albums, StorageFolder.ALBUMS, fileName);
         }
     }
 }
