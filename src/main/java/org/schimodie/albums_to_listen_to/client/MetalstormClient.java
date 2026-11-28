@@ -33,6 +33,7 @@ public class MetalstormClient implements AutoCloseable {
     private static final String ENABLE_AUTOMATION_ARG = "--enable-automation";
     private static final String DISABLE_AUTOMATION_CONTROLLED_ARG = "--disable-blink-features=AutomationControlled";
     private static final String ALBUM_ROWS_SELECTOR = "#page-content .cbox.mb-4 table.table-striped > tbody > tr";
+    private static final String NEXT_PAGE_LINK_SELECTOR = "ul.ms-pagination li.page-item.active ~ li.page-item a.page-link";
     private static final String CHALLENGE_TITLE_PREFIX = "Just a moment";
     private static final String CHALLENGE_FRAME_HOST = "challenges.cloudflare.com";
     private static final String TODAY = "Today";
@@ -53,6 +54,7 @@ public class MetalstormClient implements AutoCloseable {
     private final BrowserContext context;
     private final Page page;
     private boolean hasNavigated = false;
+    private boolean lastPage = false;
 
     public MetalstormClient() {
         Path profileDir = PROFILE_DIR.toAbsolutePath();
@@ -129,6 +131,10 @@ public class MetalstormClient implements AutoCloseable {
         return Duration.ofMillis(RANDOM.nextLong(MIN_PAGE_DELAY.toMillis(), MAX_PAGE_DELAY.toMillis() + 1));
     }
 
+    public boolean isLastPage() {
+        return lastPage;
+    }
+
     public List<Album> getAlbums(int pageNumber) {
         try {
             if (hasNavigated) {
@@ -139,6 +145,7 @@ public class MetalstormClient implements AutoCloseable {
             page.navigate("%s/events/new_releases.php?page=%d".formatted(ROOT_URL, pageNumber),
                     new Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD));
             waitForAlbums(pageNumber);
+            lastPage = page.querySelector(NEXT_PAGE_LINK_SELECTOR) == null;
 
             List<Album> albums = page.querySelectorAll(ALBUM_ROWS_SELECTOR).stream()
                     .map(MetalstormClient::createAlbum)

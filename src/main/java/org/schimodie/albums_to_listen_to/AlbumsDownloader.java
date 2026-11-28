@@ -31,7 +31,7 @@ public class AlbumsDownloader {
 
             do {
                 albums.addAll(msClient.getAlbums(page++));
-            } while (!albums.getLast().date().isBefore(afterDate));
+            } while (!msClient.isLastPage() && !albums.getLast().date().isBefore(afterDate));
 
             Storage.writeAlbums(albums, StorageFolder.ALBUMS, fileName);
         }

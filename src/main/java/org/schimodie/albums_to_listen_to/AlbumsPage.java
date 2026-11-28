@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-public record AlbumsPage(String title, List<Section> sections) {
+public record AlbumsPage(String title, String notice, List<Section> sections) {
     public record Section(String heading, List<Album> albums) {
     }
 
@@ -37,6 +37,8 @@ public record AlbumsPage(String title, List<Section> sections) {
               --done: #12b76a;
               --negative: #b42318;
               --positive: #067647;
+              --notice-bg: #fffaeb;
+              --notice-border: #f79009;
             }
             @media (prefers-color-scheme: dark) {
               :root {
@@ -52,6 +54,8 @@ public record AlbumsPage(String title, List<Section> sections) {
                 --done: #32d583;
                 --negative: #f97066;
                 --positive: #6ce9a6;
+                --notice-bg: #2a2110;
+                --notice-border: #fdb022;
               }
             }
             * { box-sizing: border-box; }
@@ -93,6 +97,13 @@ public record AlbumsPage(String title, List<Section> sections) {
             .stack { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
             .item { display: inline-flex; align-items: center; gap: 4px; }
             .empty { padding: 16px; color: var(--muted); }
+            .notice {
+              margin: -8px 0 24px;
+              padding: 10px 14px;
+              background: var(--notice-bg);
+              border-left: 4px solid var(--notice-border);
+              border-radius: 6px;
+            }
             button.copy {
               display: inline-flex;
               align-items: center;
@@ -118,6 +129,7 @@ public record AlbumsPage(String title, List<Section> sections) {
             <main>
             <h1>%1$s</h1>
             %2$s
+            %3$s
             </main>
             <script>
             document.addEventListener("click", async event => {
@@ -174,12 +186,14 @@ public record AlbumsPage(String title, List<Section> sections) {
             <path d="M20 6 9 17l-5-5"/></svg></button></span>""";
 
     private static final String EMPTY_SECTION = "<div class=\"empty\">No albums</div>";
+    private static final String NOTICE_TEMPLATE = "<p class=\"notice\">%s</p>";
 
     public String toHtml() {
         String body = sections.stream()
                 .map(AlbumsPage::renderSection)
                 .collect(Collectors.joining("\n"));
-        return PAGE_TEMPLATE.formatted(escape(title), body);
+        String noticeHtml = notice == null ? "" : NOTICE_TEMPLATE.formatted(escape(notice));
+        return PAGE_TEMPLATE.formatted(escape(title), noticeHtml, body);
     }
 
     private static String renderSection(Section section) {
