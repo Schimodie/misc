@@ -1,0 +1,16 @@
+{
+  "enabledPlugins": {
+    "codegen@codegen": false,
+    "dor-skills@dor": true,
+    "dor-agents@dor": true,
+    "dor-web@dor": true
+  },
+  "extraKnownMarketplaces": {
+    "dor": {
+      "source": {
+        "source": "directory",
+        "path": "/home/schimodie/workspace/ai/dor"
+      }
+    }
+  }
+}
