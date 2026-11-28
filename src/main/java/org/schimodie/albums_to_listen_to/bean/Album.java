@@ -63,7 +63,6 @@ public record Album(
     }
 
     public static final class Builder {
-        private double score;
         private double rating;
         private int votes;
         private List<String> artists;
@@ -75,11 +74,6 @@ public record Album(
         private Instant date;
 
         private Builder() {
-        }
-
-        public Builder score(double score) {
-            this.score = score;
-            return this;
         }
 
         public Builder rating(double rating) {
@@ -128,7 +122,7 @@ public record Album(
         }
 
         public Album build() {
-            return new Album(score, rating, votes, artists, album, artistIds, albumId, genres, type, date);
+            return new Album(0.0, rating, votes, artists, album, artistIds, albumId, genres, type, date);
         }
     }
 }

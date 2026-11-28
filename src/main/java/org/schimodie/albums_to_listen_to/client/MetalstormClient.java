@@ -7,8 +7,6 @@ import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import org.schimodie.albums_to_listen_to.bean.Album;
-import org.schimodie.common.utils.ExponentialBackoffRetryable;
-import org.schimodie.common.utils.Retryable;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -22,13 +20,10 @@ import java.util.Map;
 import java.util.Optional;
 
 public class MetalstormClient implements AutoCloseable {
-    static final String ALBUM_DATE_SELECTOR =
-            ".right-col > table:nth-child(2) > tbody:nth-child(1) > tr:nth-child(1) > td:nth-child(2)";
-    static final String ALBUM_ROWS_SELECTOR = "#page-content .cbox.mb-4 table.table-striped > tbody > tr";
-    static final String FILTER_BUTTON_SELECTOR = ".g-2 > div:nth-child(2) > button:nth-child(1)";
+    private static final String ALBUM_ROWS_SELECTOR = "#page-content .cbox.mb-4 table.table-striped > tbody > tr";
+    private static final String FILTER_BUTTON_SELECTOR = ".g-2 > div:nth-child(2) > button:nth-child(1)";
 
     private static final Duration PAGE_DELAY = Duration.ofMillis(100);
-    private static final Retryable<String> RETRY_STRATEGY = new ExponentialBackoffRetryable<>(5, 1000);
     private static final Map<String, String> DEFAULT_HEADERS = Map.ofEntries(
             Map.entry("Connection", "keep-alive"),
             Map.entry("DNT", "1"),
@@ -128,21 +123,6 @@ public class MetalstormClient implements AutoCloseable {
             return albums;
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
-        }
-    }
-
-    public Instant getAlbumDate(String albumId) {
-        try (Page page = context.newPage()) {
-            String url = "%s/bands/album.php?album_id=%s".formatted(ROOT_URL, albumId);
-
-            page.navigate(url);
-            page.waitForLoadState();
-
-            ElementHandle dateElement = page.querySelector(ALBUM_DATE_SELECTOR);
-            if (dateElement == null) {
-                throw new RuntimeException("Couldn't parse date for album: " + url);
-            }
-            return Instant.from(DATE_TIME_FORMATTER.parse(dateElement.innerText()));
         }
     }
 

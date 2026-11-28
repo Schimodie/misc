@@ -10,11 +10,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -25,19 +22,12 @@ public class LastFMClient {
     private static final Pair API_KEY_PAIR = new Pair("api_key", API_KEY);
     private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
-    private static final HexFormat HEX_FORMAT = HexFormat.of().withUpperCase();
 
     public JsonNode getAlbumInfo(String artist, String album) {
-        return getAlbumInfo(artist, album, DEFAULT_USERNAME);
-    }
-
-    public JsonNode getAlbumInfo(String artist, String album, String username) {
-        if (username == null) {
-            return getJsonResponse(makeParameters("album.getinfo",
-                    Pair.encodedOf("artist", artist), Pair.encodedOf("album", album)));
-        }
         return getJsonResponse(makeParameters("album.getinfo",
-                Pair.encodedOf("artist", artist), Pair.encodedOf("album", album), Pair.encodedOf("username", username)));
+                Pair.encodedOf("artist", artist),
+                Pair.encodedOf("album", album),
+                Pair.encodedOf("username", DEFAULT_USERNAME)));
     }
 
     private static JsonNode getJsonResponse(List<Pair> parameters) {
@@ -60,31 +50,9 @@ public class LastFMClient {
     }
 
     private static List<Pair> makeParameters(String method, Pair... parameters) {
-        return makeParameters(method, false, parameters);
-    }
-
-    private static List<Pair> makeParameters(String method, boolean shouldSign, Pair... parameters) {
         List<Pair> params = new ArrayList<>(List.of(API_KEY_PAIR, Pair.encodedOf("method", method)));
         Collections.addAll(params, parameters);
         Collections.sort(params);
-
-        if (shouldSign) {
-            params.add(new Pair("api_sig", createSignature(params)));
-        }
-
         return params;
-    }
-
-    private static String createSignature(List<Pair> parameters) {
-        String payload = parameters.stream()
-                .map(parameter -> parameter.first() + parameter.second())
-                .collect(Collectors.joining());
-
-        try {
-            byte[] digest = MessageDigest.getInstance("MD5").digest(payload.getBytes(StandardCharsets.UTF_8));
-            return HEX_FORMAT.formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException(e);
-        }
     }
 }

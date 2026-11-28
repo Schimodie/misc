@@ -17,10 +17,10 @@ import java.util.stream.Stream;
 import static org.schimodie.albums_to_listen_to.database.StorageFileName.DT_FORMATTER;
 
 public record RunConfig(Path path, Instant start, Instant end, int bufferDays) {
-    public static final String START_KEY = "start";
-    public static final String END_KEY = "end";
-    public static final String BUFFER_DAYS_KEY = "buffer.days";
-    public static final int DEFAULT_BUFFER_DAYS = 14;
+    private static final String START_KEY = "start";
+    private static final String END_KEY = "end";
+    private static final String BUFFER_DAYS_KEY = "buffer.days";
+    private static final int DEFAULT_BUFFER_DAYS = 14;
 
     private static final Pattern START_LINE_PATTERN = Pattern.compile("^\\s*" + Pattern.quote(START_KEY) + "\\s*[=:]");
     private static final String USAGE =

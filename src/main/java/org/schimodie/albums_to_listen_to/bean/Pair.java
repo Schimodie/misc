@@ -13,8 +13,4 @@ public record Pair(String first, String second) implements Comparable<Pair> {
         return new Pair(URLEncoder.encode(first, StandardCharsets.UTF_8),
                 URLEncoder.encode(second, StandardCharsets.UTF_8));
     }
-
-    public static Pair of(String first, String second) {
-        return new Pair(first, second);
-    }
 }
