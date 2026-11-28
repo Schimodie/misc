@@ -72,6 +72,9 @@
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.7.0</version>
+                <configuration>
+                    <mainClass>org.schimodie.albums_to_listen_to.Main</mainClass>
+                </configuration>
             </plugin>
         </plugins>
     </build>
