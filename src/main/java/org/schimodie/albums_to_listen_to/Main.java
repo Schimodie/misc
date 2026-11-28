@@ -51,7 +51,7 @@ public class Main {
         AlbumsFilter albumsFilter = new AlbumsFilter(albums);
         Tuple2<List<Album>, List<Album>> filteredAlbums = albumsFilter.filter();
         AlbumList goodAlbums = new AlbumList(filteredAlbums.t1())
-                .sortBy(Comparator.comparingInt(Album::getVotes))
+                .sortBy(Comparator.comparingInt(Album::votes))
                 .sortByPriority();
 
         List<Album> highPriorityGoodAlbums = goodAlbums.getHighPriorityAlbums();

@@ -38,7 +38,7 @@ class AlbumListTest {
                 album("i", 8.9, 200)   // 9.686
         );
 
-        albums.sortBy(Comparator.comparingInt(Album::getVotes)).sortByPriority();
+        albums.sortBy(Comparator.comparingInt(Album::votes)).sortByPriority();
 
         assertEquals(expected, albums.albums());
     }

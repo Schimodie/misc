@@ -1,6 +1,5 @@
 package org.schimodie.albums_to_listen_to;
 
-import lombok.Getter;
 import org.schimodie.albums_to_listen_to.bean.Album;
 import org.schimodie.albums_to_listen_to.client.MetalstormClient;
 import org.schimodie.albums_to_listen_to.database.Storage;
@@ -12,7 +11,6 @@ import java.util.List;
 import java.util.Objects;
 
 public class AlbumsDownloader {
-    @Getter
     private final String fileName;
     private final Instant afterDate;
 
@@ -24,6 +22,10 @@ public class AlbumsDownloader {
         this.fileName = StorageFileName.createFileName(fileNamePrefix, afterDate);
     }
 
+    public String getFileName() {
+        return fileName;
+    }
+
     public void downloadAlbums() {
         try (MetalstormClient msClient = new MetalstormClient()) {
             int page = 1;
@@ -32,7 +34,7 @@ public class AlbumsDownloader {
 
             do {
                 albums.addAll(msClient.getAlbums(page++));
-                dateOfLastAlbumOnThePage = albums.getLast().getDate();
+                dateOfLastAlbumOnThePage = albums.getLast().date();
             } while (dateOfLastAlbumOnThePage.isAfter(afterDate) || dateOfLastAlbumOnThePage.equals(afterDate));
 
             Storage.writeAlbums(albums, fileName);

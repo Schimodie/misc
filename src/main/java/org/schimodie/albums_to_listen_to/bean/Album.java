@@ -3,31 +3,27 @@ package org.schimodie.albums_to_listen_to.bean;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.EqualsAndHashCode;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import lombok.SneakyThrows;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.util.List;
 
-@Getter
-@Setter
-@Builder
-@EqualsAndHashCode
-@NoArgsConstructor
-@AllArgsConstructor
 @JsonPropertyOrder({"score", "rating", "votes", "artists", "album", "artistIds", "albumId", "genres", "type", "date"})
-public class Album {
-    private static final ObjectMapper OM = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, true);
+public record Album(
+        double score,
+        double rating,
+        @JsonAlias("numVotes") int votes,
+        List<String> artists,
+        String album,
+        List<String> artistIds,
+        String albumId,
+        @JsonAlias("genre") @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY) List<String> genres,
+        String type,
+        Instant date) {
+    private static final JsonMapper MAPPER = JsonMapper.builder()
+            .enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .build();
 
     private static final int SIGMOID_MIDPOINT = 70;
     private static final double LEFT_STEEPNESS = 0.04;
@@ -35,43 +31,26 @@ public class Album {
     private static final int MIN_VOTES_FOR_BOOST = 10;
     private static final int MAX_VOTES_FOR_BOOST = 500;
 
-    private double score;
-
-    private double rating;
-
-    @JsonAlias({"numVotes"})
-    private int votes;
-
-    private List<String> artists;
-
-    private String album;
-
-    private List<String> artistIds;
-
-    private String albumId;
-
-    @JsonAlias({"genre"})
-    @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
-    private List<String> genres;
-
-    private String type;
-
-    private Instant date;
-
-    public double getScore() {
+    public Album {
         if (score < 1.0) {
-            score = computeScore();
+            score = computeScore(rating, votes);
         }
-        return score;
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    public static Album from(String string) {
+        return MAPPER.readValue(string.trim(), Album.class);
     }
 
     @Override
-    @SneakyThrows
     public String toString() {
-        return OM.writeValueAsString(this);
+        return MAPPER.writeValueAsString(this);
     }
 
-    private double computeScore() {
+    private static double computeScore(double rating, int votes) {
         if (votes < MIN_VOTES_FOR_BOOST) {
             return Math.round(rating * 1000.0) / 1000.0;
         }
@@ -83,8 +62,73 @@ public class Album {
         return Math.round((rating + boost) * 1000.0) / 1000.0;
     }
 
-    @SneakyThrows
-    public static Album from(String string) {
-        return OM.readValue(string.trim(), Album.class);
+    public static final class Builder {
+        private double score;
+        private double rating;
+        private int votes;
+        private List<String> artists;
+        private String album;
+        private List<String> artistIds;
+        private String albumId;
+        private List<String> genres;
+        private String type;
+        private Instant date;
+
+        private Builder() {
+        }
+
+        public Builder score(double score) {
+            this.score = score;
+            return this;
+        }
+
+        public Builder rating(double rating) {
+            this.rating = rating;
+            return this;
+        }
+
+        public Builder votes(int votes) {
+            this.votes = votes;
+            return this;
+        }
+
+        public Builder artists(List<String> artists) {
+            this.artists = artists;
+            return this;
+        }
+
+        public Builder album(String album) {
+            this.album = album;
+            return this;
+        }
+
+        public Builder artistIds(List<String> artistIds) {
+            this.artistIds = artistIds;
+            return this;
+        }
+
+        public Builder albumId(String albumId) {
+            this.albumId = albumId;
+            return this;
+        }
+
+        public Builder genres(List<String> genres) {
+            this.genres = genres;
+            return this;
+        }
+
+        public Builder type(String type) {
+            this.type = type;
+            return this;
+        }
+
+        public Builder date(Instant date) {
+            this.date = date;
+            return this;
+        }
+
+        public Album build() {
+            return new Album(score, rating, votes, artists, album, artistIds, albumId, genres, type, date);
+        }
     }
 }

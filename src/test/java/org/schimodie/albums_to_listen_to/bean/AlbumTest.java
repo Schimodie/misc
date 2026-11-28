@@ -17,7 +17,7 @@ class AlbumTest {
     @MethodSource("computeScoreSource")
     void computeScore(double rating, int votes, double expectedScore) {
         Album album = Album.builder().rating(rating).votes(votes).build();
-        assertEquals(expectedScore, album.getScore(), DOUBLE_DELTA);
+        assertEquals(expectedScore, album.score(), DOUBLE_DELTA);
     }
 
     private static Stream<Arguments> computeScoreSource() {

@@ -1,9 +1,8 @@
 package org.schimodie.albums_to_listen_to.client;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.xml.bind.DatatypeConverter;
 import org.schimodie.albums_to_listen_to.bean.Pair;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.URI;
@@ -17,6 +16,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -26,7 +26,7 @@ public class LastFMClient {
     private static final Pair API_KEY_PAIR = new Pair("api_key", API_KEY);
     private static final MessageDigest MD5_HASHING_ALGORITHM = LastFMClient.getMd5HashingAlgorithm();
     private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final JsonMapper OBJECT_MAPPER = JsonMapper.builder().build();
 
     public JsonNode getAlbumInfo(String artist, String album) {
         return getAlbumInfo(artist, album, "Schimodie");
@@ -83,7 +83,7 @@ public class LastFMClient {
         }
 
         MD5_HASHING_ALGORITHM.update(sb.toString().getBytes(StandardCharsets.UTF_8));
-        return DatatypeConverter.printHexBinary(MD5_HASHING_ALGORITHM.digest());
+        return HexFormat.of().withUpperCase().formatHex(MD5_HASHING_ALGORITHM.digest());
     }
 
     private static MessageDigest getMd5HashingAlgorithm() throws RuntimeException {
