@@ -1,56 +1,75 @@
 package org.schimodie.albums_to_listen_to.client;
 
-import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.PlaywrightException;
+import com.microsoft.playwright.options.LoadState;
+import com.microsoft.playwright.options.WaitUntilState;
+
 import org.schimodie.albums_to_listen_to.bean.Album;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeFormatterBuilder;
-import java.time.temporal.ChronoField;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.random.RandomGenerator;
 
 public class MetalstormClient implements AutoCloseable {
-    private static final String ALBUM_ROWS_SELECTOR = "#page-content .cbox.mb-4 table.table-striped > tbody > tr";
-    private static final String FILTER_BUTTON_SELECTOR = ".g-2 > div:nth-child(2) > button:nth-child(1)";
-
-    private static final Duration PAGE_DELAY = Duration.ofMillis(100);
-    private static final Map<String, String> DEFAULT_HEADERS = Map.ofEntries(
-            Map.entry("Connection", "keep-alive"),
-            Map.entry("DNT", "1"),
-            Map.entry("Accept",
-                    "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"),
-            Map.entry("Accept-Encoding", "gzip, deflate, br"),
-            Map.entry("Accept-Language", "en-US,en;q=0.5"),
-            Map.entry("TE", "trailers"),
-            Map.entry("Upgrade-Insecure-Requests", "1"));
-    private static final String USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0";
     private static final String ROOT_URL = "https://metalstorm.net";
-    private static final DateTimeFormatter DATE_TIME_FORMATTER = new DateTimeFormatterBuilder()
-            .appendPattern("d MMMM yyyy")
-            .parseDefaulting(ChronoField.NANO_OF_DAY, 0)
-            .toFormatter()
-            .withZone(ZoneOffset.UTC);
+    private static final Path PROFILE_DIR = Path.of("db", "browser-profile");
+    private static final Path CHROMIUM_PATH = Path.of("/usr/bin/chromium");
+    private static final String ENABLE_AUTOMATION_ARG = "--enable-automation";
+    private static final String DISABLE_AUTOMATION_CONTROLLED_ARG = "--disable-blink-features=AutomationControlled";
+    private static final String ALBUM_ROWS_SELECTOR = "#page-content .cbox.mb-4 table.table-striped > tbody > tr";
+    private static final String CHALLENGE_TITLE_PREFIX = "Just a moment";
+    private static final String CHALLENGE_FRAME_HOST = "challenges.cloudflare.com";
+    private static final String TODAY = "Today";
+
+    private static final Duration CHECK_INTERVAL = Duration.ofSeconds(1);
+    private static final Duration PAGE_TIMEOUT = Duration.ofMinutes(5);
+    private static final Duration UNKNOWN_PAGE_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration CHALLENGE_TIMEOUT = Duration.ofSeconds(60);
+    private static final Duration MIN_PAGE_DELAY = Duration.ofSeconds(5);
+    private static final Duration MAX_PAGE_DELAY = Duration.ofSeconds(10);
+
+    private static final RandomGenerator RANDOM = RandomGenerator.getDefault();
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH);
+
+    private enum PageState { ALBUMS, CHALLENGE, UNKNOWN }
 
     private final Playwright playwright;
-    private final Browser browser;
     private final BrowserContext context;
-    private boolean hasFilterBeenSet = false;
+    private final Page page;
+    private boolean hasNavigated = false;
 
     public MetalstormClient() {
+        Path profileDir = PROFILE_DIR.toAbsolutePath();
+        try {
+            Files.createDirectories(profileDir);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not create browser profile dir '%s'".formatted(profileDir), e);
+        }
+
         this.playwright = Playwright.create();
-        this.browser = playwright.firefox().launch(new BrowserType.LaunchOptions().setHeadless(true));
-        this.context = browser.newContext(
-                new Browser.NewContextOptions().setUserAgent(USER_AGENT).setExtraHTTPHeaders(DEFAULT_HEADERS));
+        this.context = playwright.chromium().launchPersistentContext(profileDir,
+                new BrowserType.LaunchPersistentContextOptions()
+                        .setExecutablePath(CHROMIUM_PATH)
+                        .setHeadless(false)
+                        .setIgnoreDefaultArgs(List.of(ENABLE_AUTOMATION_ARG))
+                        .setArgs(List.of(DISABLE_AUTOMATION_CONTROLLED_ARG)));
+        this.page = context.pages().isEmpty() ? context.newPage() : context.pages().getFirst();
     }
 
     private static Album createAlbum(ElementHandle albumRow) {
@@ -60,7 +79,6 @@ public class MetalstormClient implements AutoCloseable {
         ElementHandle ratingCol = contentCell.querySelector("[data-bs-title]");
         ElementHandle typeSpan = contentCell.querySelector(".col-lg-2 span.dark:not(.d-md-none)");
         ElementHandle genreCol = contentCell.querySelector(".col-lg-3");
-        ElementHandle dateSpan = albumRow.querySelector("td.d-none.d-md-table-cell .megatitle > span.dark:last-of-type");
 
         return Album.builder()
                 .artists(artistLinks.stream()
@@ -71,8 +89,7 @@ public class MetalstormClient implements AutoCloseable {
                         .toList())
                 .album(albumLink.innerText())
                 .albumId(albumLink.getAttribute("href").split("=")[1])
-                .date(Instant.from(DATE_TIME_FORMATTER.parse(
-                        dateSpan.innerText().replaceAll("\\s+", " ").trim())))
+                .date(parseDate(albumLink.getAttribute("data-content-2")))
                 .type(typeSpan != null
                         ? typeSpan.innerText().replaceAll("[\\[\\]]", "").trim()
                         : "Studio")
@@ -98,46 +115,107 @@ public class MetalstormClient implements AutoCloseable {
                 .build();
     }
 
+    private static Instant parseDate(String releaseInfo) {
+        String text = releaseInfo.split("\u2800")[0];
+        String datePart = text.substring(text.indexOf(':') + 1).trim();
+        LocalDate date = datePart.equals(TODAY)
+                ? LocalDate.now(ZoneOffset.UTC)
+                : LocalDate.parse(datePart, DATE_FORMATTER);
+        return date.atStartOfDay().toInstant(ZoneOffset.UTC);
+    }
+
+    private static Duration randomPageDelay() {
+        return Duration.ofMillis(RANDOM.nextLong(MIN_PAGE_DELAY.toMillis(), MAX_PAGE_DELAY.toMillis() + 1));
+    }
+
     public List<Album> getAlbums(int pageNumber) {
-        try (Page page = context.newPage()) {
-            if (!hasFilterBeenSet) {
-                page.navigate(ROOT_URL + "/events/new_releases.php");
-                page.waitForLoadState();
-                page.click(FILTER_BUTTON_SELECTOR);
-                page.waitForLoadState();
-
-                hasFilterBeenSet = true;
+        try {
+            if (hasNavigated) {
+                Thread.sleep(randomPageDelay());
             }
+            hasNavigated = true;
 
-            page.navigate("%s/events/new_releases.php?page=%d".formatted(ROOT_URL, pageNumber));
-            page.waitForLoadState();
+            page.navigate("%s/events/new_releases.php?page=%d".formatted(ROOT_URL, pageNumber),
+                    new Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD));
+            waitForAlbums(pageNumber);
 
-            List<ElementHandle> albumRows = page.querySelectorAll(ALBUM_ROWS_SELECTOR);
-            List<Album> albums = albumRows.stream()
+            List<Album> albums = page.querySelectorAll(ALBUM_ROWS_SELECTOR).stream()
                     .map(MetalstormClient::createAlbum)
                     .toList();
 
             System.out.printf("Fetched %d albums from page %d of MetalStorm%n", albums.size(), pageNumber);
-            Thread.sleep(PAGE_DELAY);
-
             return albums;
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new RuntimeException(e);
+        }
+    }
+
+    private void waitForAlbums(int pageNumber) throws InterruptedException {
+        Instant deadline = Instant.now().plus(PAGE_TIMEOUT);
+        Instant unknownSince = null;
+        Instant challengeDeadline = null;
+
+        while (Instant.now().isBefore(deadline)) {
+            switch (pageState()) {
+                case ALBUMS -> {
+                    page.waitForLoadState(LoadState.LOAD);
+                    return;
+                }
+                case CHALLENGE -> {
+                    unknownSince = null;
+                    
+                    if (challengeDeadline == null) {
+                        challengeDeadline = Instant.now().plus(CHALLENGE_TIMEOUT);
+                        System.out.printf("Cloudflare challenge on page %d of MetalStorm, solve it in the browser window within %d seconds%n",
+                                pageNumber, CHALLENGE_TIMEOUT.toSeconds());
+                    } else if (Instant.now().isAfter(challengeDeadline)) {
+                        throw new RuntimeException("Cloudflare challenge on page %d of MetalStorm did not pass within %d seconds: %s"
+                                .formatted(pageNumber, CHALLENGE_TIMEOUT.toSeconds(), describePage()));
+                    }
+                }
+                case UNKNOWN -> {
+                    if (unknownSince == null) {
+                        unknownSince = Instant.now();
+                    } else if (Instant.now().isAfter(unknownSince.plus(UNKNOWN_PAGE_TIMEOUT))) {
+                        throw new RuntimeException("Page %d of MetalStorm shows neither albums nor a Cloudflare challenge: %s"
+                                .formatted(pageNumber, describePage()));
+                    }
+                }
+            }
+
+            Thread.sleep(CHECK_INTERVAL);
+        }
+
+        throw new RuntimeException("Page %d of MetalStorm did not show albums within %d minutes: %s"
+                .formatted(pageNumber, PAGE_TIMEOUT.toMinutes(), describePage()));
+    }
+
+    private PageState pageState() {
+        try {
+            if (!page.querySelectorAll(ALBUM_ROWS_SELECTOR).isEmpty()) {
+                return PageState.ALBUMS;
+            }
+
+            boolean isChallenge = page.title().startsWith(CHALLENGE_TITLE_PREFIX)
+                    || page.frames().stream().anyMatch(frame -> frame.url().contains(CHALLENGE_FRAME_HOST));
+            return isChallenge ? PageState.CHALLENGE : PageState.UNKNOWN;
+        } catch (PlaywrightException e) {
+            return PageState.UNKNOWN;
+        }
+    }
+
+    private String describePage() {
+        try {
+            return "url '%s', title '%s'".formatted(page.url(), page.title());
+        } catch (PlaywrightException e) {
+            return "url '%s'".formatted(page.url());
         }
     }
 
     @Override
     public void close() {
-        if (context != null) {
-            context.close();
-        }
-
-        if (browser != null) {
-            browser.close();
-        }
-
-        if (playwright != null) {
-            playwright.close();
-        }
+        context.close();
+        playwright.close();
     }
 }
