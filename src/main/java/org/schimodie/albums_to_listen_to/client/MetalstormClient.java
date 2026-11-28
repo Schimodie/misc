@@ -10,6 +10,7 @@ import org.schimodie.albums_to_listen_to.bean.Album;
 import org.schimodie.common.utils.ExponentialBackoffRetryable;
 import org.schimodie.common.utils.Retryable;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -26,6 +27,7 @@ public class MetalstormClient implements AutoCloseable {
     static final String ALBUM_ROWS_SELECTOR = "#page-content .cbox.mb-4 table.table-striped > tbody > tr";
     static final String FILTER_BUTTON_SELECTOR = ".g-2 > div:nth-child(2) > button:nth-child(1)";
 
+    private static final Duration PAGE_DELAY = Duration.ofMillis(100);
     private static final Retryable<String> RETRY_STRATEGY = new ExponentialBackoffRetryable<>(5, 1000);
     private static final Map<String, String> DEFAULT_HEADERS = Map.ofEntries(
             Map.entry("Connection", "keep-alive"),
@@ -104,9 +106,7 @@ public class MetalstormClient implements AutoCloseable {
     public List<Album> getAlbums(int pageNumber) {
         try (Page page = context.newPage()) {
             if (!hasFilterBeenSet) {
-                String url = String.format("%s/events/new_releases.php", ROOT_URL);
-
-                page.navigate(url);
+                page.navigate(ROOT_URL + "/events/new_releases.php");
                 page.waitForLoadState();
                 page.click(FILTER_BUTTON_SELECTOR);
                 page.waitForLoadState();
@@ -114,7 +114,7 @@ public class MetalstormClient implements AutoCloseable {
                 hasFilterBeenSet = true;
             }
 
-            page.navigate(String.format("%s/events/new_releases.php?page=%d", ROOT_URL, pageNumber));
+            page.navigate("%s/events/new_releases.php?page=%d".formatted(ROOT_URL, pageNumber));
             page.waitForLoadState();
 
             List<ElementHandle> albumRows = page.querySelectorAll(ALBUM_ROWS_SELECTOR);
@@ -123,7 +123,7 @@ public class MetalstormClient implements AutoCloseable {
                     .toList();
 
             System.out.printf("Fetched %d albums from page %d of MetalStorm%n", albums.size(), pageNumber);
-            Thread.sleep(100);
+            Thread.sleep(PAGE_DELAY);
 
             return albums;
         } catch (InterruptedException e) {
@@ -133,14 +133,14 @@ public class MetalstormClient implements AutoCloseable {
 
     public Instant getAlbumDate(String albumId) {
         try (Page page = context.newPage()) {
-            String url = String.format("%s/bands/album.php?album_id=%s", ROOT_URL, albumId);
+            String url = "%s/bands/album.php?album_id=%s".formatted(ROOT_URL, albumId);
 
             page.navigate(url);
             page.waitForLoadState();
 
             ElementHandle dateElement = page.querySelector(ALBUM_DATE_SELECTOR);
             if (dateElement == null) {
-                throw new RuntimeException(String.format("Couldn't parse date for album: %s", url));
+                throw new RuntimeException("Couldn't parse date for album: " + url);
             }
             return Instant.from(DATE_TIME_FORMATTER.parse(dateElement.innerText()));
         }

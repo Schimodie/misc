@@ -15,11 +15,8 @@ public class AlbumsDownloader {
     private final Instant afterDate;
 
     public AlbumsDownloader(String fileNamePrefix, Instant afterDate) {
-        Objects.requireNonNull(fileNamePrefix);
-        Objects.requireNonNull(afterDate);
-
-        this.afterDate = afterDate;
-        this.fileName = StorageFileName.createFileName(fileNamePrefix, afterDate);
+        this.afterDate = Objects.requireNonNull(afterDate);
+        this.fileName = StorageFileName.createFileName(Objects.requireNonNull(fileNamePrefix), afterDate);
     }
 
     public String getFileName() {
@@ -29,13 +26,11 @@ public class AlbumsDownloader {
     public void downloadAlbums() {
         try (MetalstormClient msClient = new MetalstormClient()) {
             int page = 1;
-            Instant dateOfLastAlbumOnThePage;
             List<Album> albums = new ArrayList<>();
 
             do {
                 albums.addAll(msClient.getAlbums(page++));
-                dateOfLastAlbumOnThePage = albums.getLast().date();
-            } while (dateOfLastAlbumOnThePage.isAfter(afterDate) || dateOfLastAlbumOnThePage.equals(afterDate));
+            } while (!albums.getLast().date().isBefore(afterDate));
 
             Storage.writeAlbums(albums, fileName);
         }

@@ -20,7 +20,7 @@ public class Main {
         albums.forEach(System.out::println);
     }
 
-    public static void main(String[] args) {
+    static void main() {
         String configProperty = System.getProperty(CONFIG_PROPERTY);
         Path configPath = configProperty == null || configProperty.isBlank()
                 ? DEFAULT_CONFIG_PATH

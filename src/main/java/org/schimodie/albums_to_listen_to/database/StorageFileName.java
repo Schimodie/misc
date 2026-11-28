@@ -21,21 +21,17 @@ public class StorageFileName {
     }
 
     public static String createFileName(Object... fileParts) {
-        return String.format("%s.json",
-                Arrays.stream(fileParts)
-                        .map(StorageFileName::cast)
-                        .collect(Collectors.joining(FILE_PART_SEPARATOR)));
+        return Arrays.stream(fileParts)
+                .map(StorageFileName::cast)
+                .collect(Collectors.joining(FILE_PART_SEPARATOR, "", ".json"));
     }
 
     private static String cast(Object object) {
-        if (object == null) {
-            return "null";
-        } else if (object instanceof String) {
-            return (String) object;
-        } else if (object instanceof Instant) {
-            return DT_FORMATTER.format((Instant) object);
-        }
-
-        return object.toString();
+        return switch (object) {
+            case null -> "null";
+            case String string -> string;
+            case Instant instant -> DT_FORMATTER.format(instant);
+            default -> object.toString();
+        };
     }
 }

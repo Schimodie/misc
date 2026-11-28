@@ -8,11 +8,11 @@ import java.util.List;
 import java.util.Objects;
 
 public record AlbumList(List<Album> albums) {
-    private static final Comparator<Album> PRIORITY_COMPARATOR =
-            (a1, a2) -> (int) Math.signum(a1.score() - a2.score());
+    private static final Comparator<Album> PRIORITY_COMPARATOR = Comparator.comparingDouble(Album::score);
+    private static final double HIGH_PRIORITY_SCORE = 8.0;
 
-    public AlbumList(List<Album> albums) {
-        this.albums = new ArrayList<>(Objects.requireNonNull(albums, "'albums' should not be null"));
+    public AlbumList {
+        albums = new ArrayList<>(Objects.requireNonNull(albums, "'albums' should not be null"));
     }
 
     public AlbumList sortBy(Comparator<Album> comparator) {
@@ -25,10 +25,10 @@ public record AlbumList(List<Album> albums) {
     }
 
     public List<Album> getHighPriorityAlbums() {
-        return albums.stream().filter(album -> album.score() >= 8.0).toList();
+        return albums.stream().filter(album -> album.score() >= HIGH_PRIORITY_SCORE).toList();
     }
 
     public List<Album> getLowPriorityAlbums() {
-        return albums.stream().filter(album -> album.score() < 8.0).toList();
+        return albums.stream().filter(album -> album.score() < HIGH_PRIORITY_SCORE).toList();
     }
 }

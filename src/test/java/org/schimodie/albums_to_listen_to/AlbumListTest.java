@@ -3,16 +3,15 @@ package org.schimodie.albums_to_listen_to;
 import org.junit.jupiter.api.Test;
 import org.schimodie.albums_to_listen_to.bean.Album;
 
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AlbumListTest {
     @Test
     void sorting() {
-        AlbumList albums = new AlbumList(Arrays.asList(
+        AlbumList albums = new AlbumList(List.of(
                 album("a", 7.8, 28),   // score: 8.015
                 album("b", 7.7, 19),   // score: 7.783
                 album("c", 7.5, 200),  // score: 8.286
@@ -25,7 +24,7 @@ class AlbumListTest {
                 album("j", 7.9, 309)   // score: 8.314
         ));
 
-        List<Album> expected = Arrays.asList(
+        List<Album> expected = List.of(
                 album("b", 7.7, 19),   // 7.783
                 album("h", 7.7, 32),   // 7.882
                 album("g", 7.7, 41),   // 7.924

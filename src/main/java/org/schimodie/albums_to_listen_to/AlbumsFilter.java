@@ -5,11 +5,13 @@ import org.schimodie.albums_to_listen_to.client.LastFMClient;
 import org.schimodie.common.data.Tuple2;
 import tools.jackson.databind.JsonNode;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
 public class AlbumsFilter {
-    private static final double epsilon = 0.0000001d;
+    private static final double EPSILON = 0.0000001d;
+    private static final Duration LAST_FM_DELAY = Duration.ofMillis(200);
 
     private final LastFMClient lastFMClient;
     private final List<Album> problemAlbums;
@@ -35,16 +37,10 @@ public class AlbumsFilter {
     }
 
     private boolean filterByNoListensOnLastFM(Album album) {
-        JsonNode albumInfo = lastFMClient.getAlbumInfo(album.artists().get(0), album.album());
-        JsonNode albumNode = albumInfo == null || albumInfo.isNull() || albumInfo.isMissingNode()
-                ? null
-                : albumInfo.get("album");
-        JsonNode userPlayCount = albumNode == null || albumNode.isNull() || albumNode.isMissingNode()
-                ? null
-                : albumNode.get("userplaycount");
+        JsonNode albumInfo = lastFMClient.getAlbumInfo(album.artists().getFirst(), album.album());
+        JsonNode userPlayCount = albumInfo == null ? null : albumInfo.path("album").path("userplaycount");
 
-        ++processedAlbums;
-        if (processedAlbums % 10 == 0) {
+        if (++processedAlbums % 10 == 0) {
             System.out.println("Processed albums: " + processedAlbums);
         }
 
@@ -54,7 +50,7 @@ public class AlbumsFilter {
         }
 
         try {
-            Thread.sleep(200);
+            Thread.sleep(LAST_FM_DELAY);
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }
@@ -63,13 +59,16 @@ public class AlbumsFilter {
     }
 
     private static boolean filterByRatingAndVotes(Album album) {
-        return (album.rating() >= 7.8 && album.votes() >= 10)
-                || (Math.abs(album.rating() - 7.7) <= epsilon && album.votes() >= 12)
-                || (Math.abs(album.rating() - 7.6) <= epsilon && album.votes() >= 13)
-                || (Math.abs(album.rating() - 7.5) <= epsilon && album.votes() >= 15)
-                || (Math.abs(album.rating() - 7.4) <= epsilon && album.votes() >= 17)
-                || (7.2 <= album.rating() && album.rating() <= 7.3 && album.votes() >= 20)
-                || (Math.abs(album.rating() - 7.1) <= epsilon && album.votes() >= 23)
-                || (Math.abs(album.rating() - 7.0) <= epsilon && album.votes() >= 25);
+        double rating = album.rating();
+        int votes = album.votes();
+
+        return (rating >= 7.8 && votes >= 10)
+                || (Math.abs(rating - 7.7) <= EPSILON && votes >= 12)
+                || (Math.abs(rating - 7.6) <= EPSILON && votes >= 13)
+                || (Math.abs(rating - 7.5) <= EPSILON && votes >= 15)
+                || (Math.abs(rating - 7.4) <= EPSILON && votes >= 17)
+                || (7.2 <= rating && rating <= 7.3 && votes >= 20)
+                || (Math.abs(rating - 7.1) <= EPSILON && votes >= 23)
+                || (Math.abs(rating - 7.0) <= EPSILON && votes >= 25);
     }
 }

@@ -6,7 +6,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -14,7 +13,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
@@ -23,13 +21,14 @@ import java.util.stream.Collectors;
 public class LastFMClient {
     private static final String ROOT_URL = "http://ws.audioscrobbler.com/2.0/";
     private static final String API_KEY = "1c291f687b142a017916d4b6606e9335";
+    private static final String DEFAULT_USERNAME = "Schimodie";
     private static final Pair API_KEY_PAIR = new Pair("api_key", API_KEY);
-    private static final MessageDigest MD5_HASHING_ALGORITHM = LastFMClient.getMd5HashingAlgorithm();
     private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
-    private static final JsonMapper OBJECT_MAPPER = JsonMapper.builder().build();
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    private static final HexFormat HEX_FORMAT = HexFormat.of().withUpperCase();
 
     public JsonNode getAlbumInfo(String artist, String album) {
-        return getAlbumInfo(artist, album, "Schimodie");
+        return getAlbumInfo(artist, album, DEFAULT_USERNAME);
     }
 
     public JsonNode getAlbumInfo(String artist, String album, String username) {
@@ -42,19 +41,20 @@ public class LastFMClient {
     }
 
     private static JsonNode getJsonResponse(List<Pair> parameters) {
+        String params = parameters.stream()
+                .map(parameter -> "&" + parameter.first() + '=' + parameter.second())
+                .collect(Collectors.joining());
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(ROOT_URL + "?format=json" + params))
+                .header("User-Agent", "robot/schimodie")
+                .GET()
+                .build();
+
         try {
-            String params = parameters.stream()
-                    .map(parameter -> "&" + parameter.first() + '=' + parameter.second())
-                    .collect(Collectors.joining());
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(new URI(ROOT_URL + "?format=json" + params))
-                    .header("User-Agent", "robot/schimodie")
-                    .GET()
-                    .build();
             HttpResponse<String> response = HTTP_CLIENT.send(
                     request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            return OBJECT_MAPPER.readTree(response.body());
-        } catch (IOException | InterruptedException | URISyntaxException e) {
+            return MAPPER.readTree(response.body());
+        } catch (IOException | InterruptedException e) {
             throw new RuntimeException(e);
         }
     }
@@ -64,7 +64,7 @@ public class LastFMClient {
     }
 
     private static List<Pair> makeParameters(String method, boolean shouldSign, Pair... parameters) {
-        List<Pair> params = new ArrayList<>(Arrays.asList(API_KEY_PAIR, Pair.encodedOf("method", method)));
+        List<Pair> params = new ArrayList<>(List.of(API_KEY_PAIR, Pair.encodedOf("method", method)));
         Collections.addAll(params, parameters);
         Collections.sort(params);
 
@@ -76,19 +76,13 @@ public class LastFMClient {
     }
 
     private static String createSignature(List<Pair> parameters) {
-        StringBuilder sb = new StringBuilder();
+        String payload = parameters.stream()
+                .map(parameter -> parameter.first() + parameter.second())
+                .collect(Collectors.joining());
 
-        for (Pair parameter : parameters) {
-            sb.append(parameter.first()).append(parameter.second());
-        }
-
-        MD5_HASHING_ALGORITHM.update(sb.toString().getBytes(StandardCharsets.UTF_8));
-        return HexFormat.of().withUpperCase().formatHex(MD5_HASHING_ALGORITHM.digest());
-    }
-
-    private static MessageDigest getMd5HashingAlgorithm() throws RuntimeException {
         try {
-            return MessageDigest.getInstance("MD5");
+            byte[] digest = MessageDigest.getInstance("MD5").digest(payload.getBytes(StandardCharsets.UTF_8));
+            return HEX_FORMAT.formatHex(digest);
         } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException(e);
         }
